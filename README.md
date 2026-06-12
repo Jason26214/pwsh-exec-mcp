@@ -21,7 +21,7 @@ It gives any AI agent on Windows a real terminal: you send a command, you get ba
 
 ## Status — stable & complete
 
-Feature-complete and stable. One tool, a frozen **v1.0.0** API, **40 passing tests**, in daily use driving real agent work since **April 2026** with no known bugs. Reproducible bugs get fixed; the scope stays intentionally small — it does one thing.
+Feature-complete and stable. One tool, a frozen **v1.0.0** API, **38 passing tests**, in daily use driving real agent work since **April 2026** with no known bugs. Reproducible bugs get fixed; the scope stays intentionally small — it does one thing.
 
 ## Requirements
 
@@ -58,12 +58,6 @@ Edit `claude_desktop_config.json`:
 
 > The `cmd /c` wrapper is recommended on Claude Desktop: as an Electron app it has no console of its own, and launching a console program directly can leave child processes (pwsh → git and other external `.exe`s) without a working console — flickering windows, lost stdout, PATH lookups failing. `cmd.exe` acquires the hidden console first and every child inherits it. This is the same pattern Desktop Commander and other Windows MCP servers use.
 
-### Claude Code
-
-```bash
-claude mcp add pwsh-exec -- uvx pwsh-exec
-```
-
 ## The tool: `run_command`
 
 | Parameter | Type | Required | Description |
@@ -74,16 +68,24 @@ claude mcp add pwsh-exec -- uvx pwsh-exec
 
 The output is plain text: the exit code first, then labelled `stdout` and `stderr` sections (empty ones still show, so the two streams are never ambiguous), then a diagnostic footer with a timestamp and elapsed time.
 
+For example, calling `run_command` with `command: "git status"` returns the raw git output, untouched:
+
 ```
 exit_code: 0
 
 stdout:
-Hello from pwsh
+On branch main
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   app.py
+
+no changes added to commit (use "git add" and/or "git commit -a")
 
 stderr:
 (empty)
 
-[2026-06-13 02:55:59 | 142ms]
+[2026-06-13 08:43:11 | 625ms]
 ```
 
 Nothing is summarised or filtered. A non-zero exit code, a syntax error written to stderr, an empty result — all of it comes back as the terminal produced it. Output longer than 500 lines per stream is trimmed to the first and last 250 lines so it never floods the context window.
@@ -105,8 +107,6 @@ The small scope is the design. pwsh-exec deliberately does **not** do:
 - **Persistent sessions** — each call is stateless; `cd` and variables don't carry over. Pass `working_directory`, or combine dependent steps into one command.
 - **Admin-elevated tasks** — it runs as the host user, with no elevation.
 - **Long-running / background jobs** — the hard cap is 300 s and calls are synchronous. Installers, large builds, dev servers, and watchers are out of scope.
-
-If you need those, see [Alternatives](#alternatives).
 
 ## Configuration
 
@@ -131,16 +131,6 @@ To change the default, set `PWSH_EXEC_DEFAULT_DIR` in your MCP client's config:
 ```
 
 An unset or blank value falls back to the built-in default. The default lives under `%TEMP%` (its own subfolder, so you can wipe it wholesale) rather than scattering files into the shared temp directory.
-
-## Alternatives
-
-pwsh-exec is the minimal, stateless, single-shot end of the spectrum. Reach for something else when your needs are different:
-
-- Need a **persistent console** with shared state across calls? Look at a stateful PowerShell MCP (e.g. PowerShell.MCP) or a terminal manager (e.g. Desktop Commander).
-- Need **many built-in Windows-management tools** (registry, services, firewall, …) as separate tools? Look at a full management suite.
-- Need **multiple shells or SSH** behind an allow-list? Look at a multi-shell CLI server.
-
-If you just want an AI agent to run a PowerShell command on Windows and get the raw result back, this is the smallest thing that does it well.
 
 ## License
 
