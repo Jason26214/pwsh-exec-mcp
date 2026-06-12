@@ -6,9 +6,6 @@ from pathlib import Path
 
 from fastmcp import FastMCP
 
-# Default working directory for run_command.
-Path(r"D:\tmp").mkdir(parents=True, exist_ok=True)
-
 # File-based logging for diagnosing silent MCP disconnects.
 # Pairs of REQUEST_IN / REQUEST_OUT help locate whether a drop happened
 # inside run_command or above it in the FastMCP / stdio layer.
@@ -31,7 +28,12 @@ logger.addHandler(_handler)
 
 mcp = FastMCP(name="pwsh-exec")
 
-from tools.run_command import run_command
+from tools.run_command import run_command, DEFAULT_WORKING_DIR, _ensure_dir
+
+# Ensure the resolved default working directory exists (config.local.json
+# override, or the built-in %TEMP%/pwsh-exec fallback). A bad config falls
+# back rather than crashing.
+_ensure_dir(DEFAULT_WORKING_DIR)
 
 mcp.tool(name="run_command")(run_command)
 

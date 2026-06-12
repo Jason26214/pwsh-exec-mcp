@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 logs/
+
+# Per-machine override for the default working directory (see README).
+config.local.json

@@ -1,16 +1,58 @@
+import json
 import logging
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated
 
 from pydantic import Field
 
 TRUNCATE_LINES = 500
 HEAD_LINES = 250
-DEFAULT_WORKING_DIR = r"D:\tmp"
+
+# Default working directory resolution.
+# Precedence (high -> low): the per-call ``working_directory`` argument >
+# ``config.local.json`` in the repo root > the built-in %TEMP%/pwsh-exec.
+# The config file is git-ignored, so each user can point scratch output
+# wherever they like without touching tracked code or leaking the path upstream.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_CONFIG_FILE = _REPO_ROOT / "config.local.json"
+_FALLBACK_WORKING_DIR = str(Path(tempfile.gettempdir()) / "pwsh-exec")
+
+
+def _resolve_default_working_dir(config_path: Path = _CONFIG_FILE) -> str:
+    """Return the configured default working directory, else the built-in
+    %TEMP%/pwsh-exec fallback. A missing, unreadable, malformed, or key-less
+    config file silently falls back -- a broken config must never stop the
+    server from starting."""
+    try:
+        if config_path.is_file():
+            data = json.loads(config_path.read_text(encoding="utf-8"))
+            value = data.get("default_working_directory")
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    except (OSError, ValueError):
+        pass
+    return _FALLBACK_WORKING_DIR
+
+
+def _ensure_dir(path: str) -> str:
+    """Create ``path`` (with parents) if missing; on any OS error fall back to
+    the built-in temp dir so a bad config never bricks startup. Returns the
+    directory that actually exists."""
+    try:
+        Path(path).mkdir(parents=True, exist_ok=True)
+        return path
+    except OSError:
+        Path(_FALLBACK_WORKING_DIR).mkdir(parents=True, exist_ok=True)
+        return _FALLBACK_WORKING_DIR
+
+
+DEFAULT_WORKING_DIR = _resolve_default_working_dir()
 UTF8_PREAMBLE = (
     "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
     "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; "

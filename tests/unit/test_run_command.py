@@ -53,15 +53,17 @@ class TestBasicExecution:
 
 
 class TestWorkingDirectory:
-    def test_working_directory(self):
-        result = run_command("(Get-Location).Path", timeout=10, working_directory=r"D:\tmp")
+    def test_working_directory(self, tmp_path):
+        result = run_command("(Get-Location).Path", timeout=10, working_directory=str(tmp_path))
         assert "exit_code: 0" in result
-        assert r"D:\tmp" in result
+        assert str(tmp_path) in result
 
     def test_default_working_directory(self):
+        from tools.run_command import DEFAULT_WORKING_DIR, _ensure_dir
+        _ensure_dir(DEFAULT_WORKING_DIR)
         result = run_command("(Get-Location).Path", timeout=10)
         assert "exit_code: 0" in result
-        assert r"D:\tmp" in result
+        assert DEFAULT_WORKING_DIR in result
 
 
 class TestEncoding:
@@ -258,4 +260,65 @@ class TestLogging:
         out_lines = [r.message for r in caplog.records if r.message.startswith("REQUEST_OUT")]
         assert out_lines
         assert re.search(r"elapsed=\d+ms", out_lines[0])
+
+
+class TestDefaultWorkingDirResolution:
+    """config.local.json override + fallback for the default working dir.
+    Resolution is a pure function, tested against temp config files so the
+    real repo config is never touched."""
+
+    def test_no_config_uses_fallback(self, tmp_path):
+        from tools.run_command import _resolve_default_working_dir, _FALLBACK_WORKING_DIR
+        assert _resolve_default_working_dir(tmp_path / "config.local.json") == _FALLBACK_WORKING_DIR
+
+    def test_valid_config_overrides(self, tmp_path):
+        from tools.run_command import _resolve_default_working_dir
+        cfg = tmp_path / "config.local.json"
+        cfg.write_text('{"default_working_directory": "D:\\\\custom"}', encoding="utf-8")
+        assert _resolve_default_working_dir(cfg) == r"D:\custom"
+
+    def test_malformed_json_falls_back(self, tmp_path):
+        from tools.run_command import _resolve_default_working_dir, _FALLBACK_WORKING_DIR
+        cfg = tmp_path / "config.local.json"
+        cfg.write_text("{ not valid json", encoding="utf-8")
+        assert _resolve_default_working_dir(cfg) == _FALLBACK_WORKING_DIR
+
+    def test_missing_key_falls_back(self, tmp_path):
+        from tools.run_command import _resolve_default_working_dir, _FALLBACK_WORKING_DIR
+        cfg = tmp_path / "config.local.json"
+        cfg.write_text('{"something_else": "x"}', encoding="utf-8")
+        assert _resolve_default_working_dir(cfg) == _FALLBACK_WORKING_DIR
+
+    def test_empty_value_falls_back(self, tmp_path):
+        from tools.run_command import _resolve_default_working_dir, _FALLBACK_WORKING_DIR
+        cfg = tmp_path / "config.local.json"
+        cfg.write_text('{"default_working_directory": "   "}', encoding="utf-8")
+        assert _resolve_default_working_dir(cfg) == _FALLBACK_WORKING_DIR
+
+    def test_fallback_is_temp_subdir(self):
+        import os
+        import tempfile
+        from tools.run_command import _FALLBACK_WORKING_DIR
+        assert _FALLBACK_WORKING_DIR == os.path.join(tempfile.gettempdir(), "pwsh-exec")
+
+
+class TestEnsureDir:
+    def test_creates_dir(self, tmp_path):
+        from tools.run_command import _ensure_dir
+        target = tmp_path / "scratch"
+        result = _ensure_dir(str(target))
+        assert result == str(target)
+        assert target.is_dir()
+
+    def test_bad_path_falls_back(self, tmp_path, monkeypatch):
+        """An un-creatable path (dir under an existing file) must fall back to
+        the temp dir, not raise -- a broken config can't brick startup."""
+        from tools import run_command as rc
+        fallback = tmp_path / "fallback"
+        monkeypatch.setattr(rc, "_FALLBACK_WORKING_DIR", str(fallback))
+        afile = tmp_path / "afile"
+        afile.write_text("x", encoding="utf-8")
+        result = rc._ensure_dir(str(afile / "nope" / "deeper"))
+        assert result == str(fallback)
+        assert fallback.is_dir()
 
