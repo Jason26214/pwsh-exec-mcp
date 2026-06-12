@@ -9,7 +9,6 @@ from fastmcp import FastMCP
 # File-based logging for diagnosing silent MCP disconnects.
 # Pairs of REQUEST_IN / REQUEST_OUT help locate whether a drop happened
 # inside run_command or above it in the FastMCP / stdio layer.
-# See docs/pwsh-exec-spec.md §3.7.
 _LOG_DIR = Path(__file__).parent / "logs"
 _LOG_DIR.mkdir(parents=True, exist_ok=True)
 

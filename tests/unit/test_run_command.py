@@ -226,10 +226,10 @@ class TestLogging:
         assert any(m.startswith("REQUEST_IN") for m in messages)
         assert any(m.startswith("REQUEST_OUT exit_code=0") for m in messages)
 
-    def test_request_in_contains_command_timeout_cwd(self, caplog):
+    def test_request_in_contains_command_timeout_cwd(self, caplog, tmp_path):
         import logging
         with caplog.at_level(logging.INFO, logger="pwsh-exec"):
-            run_command("Write-Output 'hi'", timeout=10, working_directory=r"D:\tmp")
+            run_command("Write-Output 'hi'", timeout=10, working_directory=str(tmp_path))
         in_lines = [r.message for r in caplog.records if r.message.startswith("REQUEST_IN")]
         assert in_lines
         assert "timeout=10" in in_lines[0]

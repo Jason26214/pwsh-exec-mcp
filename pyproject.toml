@@ -1,10 +1,38 @@
 [project]
 name = "pwsh-exec"
-version = "0.1.0"
+version = "1.0.0"
+description = "A minimal, transparent PowerShell 7 MCP for Windows — one tool: run a command, get raw exit code / stdout / stderr back."
 requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Jason26214" }]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "powershell",
+    "pwsh",
+    "windows",
+    "ai-agent",
+    "cli",
+    "shell",
+    "command-execution",
+    "claude",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Software Development :: Tools",
+]
 dependencies = [
     "fastmcp>=3.1.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Jason26214/pwsh-exec-mcp"
+Repository = "https://github.com/Jason26214/pwsh-exec-mcp"
+Issues = "https://github.com/Jason26214/pwsh-exec-mcp/issues"
 
 [dependency-groups]
 dev = ["pytest>=8"]
