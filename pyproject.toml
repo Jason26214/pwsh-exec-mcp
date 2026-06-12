@@ -1,7 +1,12 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "pwsh-exec"
 version = "1.0.0"
 description = "A minimal, transparent PowerShell 7 MCP for Windows — one tool: run a command, get raw exit code / stdout / stderr back."
+readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 authors = [{ name = "Jason26214" }]
@@ -23,7 +28,8 @@ classifiers = [
     "Intended Audience :: Developers",
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3.11",
-    "Topic :: Software Development :: Tools",
+    "Topic :: System :: Shells",
+    "Topic :: Utilities",
 ]
 dependencies = [
     "fastmcp>=3.1.0",
@@ -33,6 +39,12 @@ dependencies = [
 Homepage = "https://github.com/Jason26214/pwsh-exec-mcp"
 Repository = "https://github.com/Jason26214/pwsh-exec-mcp"
 Issues = "https://github.com/Jason26214/pwsh-exec-mcp/issues"
+
+[project.scripts]
+pwsh-exec = "pwsh_exec.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["pwsh_exec"]
 
 [dependency-groups]
 dev = ["pytest>=8"]

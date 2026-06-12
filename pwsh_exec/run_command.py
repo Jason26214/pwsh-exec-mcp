@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 import subprocess
@@ -16,33 +15,26 @@ HEAD_LINES = 250
 
 # Default working directory resolution.
 # Precedence (high -> low): the per-call ``working_directory`` argument >
-# ``config.local.json`` in the repo root > the built-in %TEMP%/pwsh-exec.
-# The config file is git-ignored, so each user can point scratch output
-# wherever they like without touching tracked code or leaking the path upstream.
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-_CONFIG_FILE = _REPO_ROOT / "config.local.json"
+# the PWSH_EXEC_DEFAULT_DIR environment variable > the built-in
+# %TEMP%/pwsh-exec fallback. Set the env var in your MCP client's config
+# (its "env" block) to point scratch output wherever you like.
+_ENV_VAR = "PWSH_EXEC_DEFAULT_DIR"
 _FALLBACK_WORKING_DIR = str(Path(tempfile.gettempdir()) / "pwsh-exec")
 
 
-def _resolve_default_working_dir(config_path: Path = _CONFIG_FILE) -> str:
-    """Return the configured default working directory, else the built-in
-    %TEMP%/pwsh-exec fallback. A missing, unreadable, malformed, or key-less
-    config file silently falls back -- a broken config must never stop the
-    server from starting."""
-    try:
-        if config_path.is_file():
-            data = json.loads(config_path.read_text(encoding="utf-8"))
-            value = data.get("default_working_directory")
-            if isinstance(value, str) and value.strip():
-                return value.strip()
-    except (OSError, ValueError):
-        pass
+def _resolve_default_working_dir() -> str:
+    """Return the configured default working directory: the
+    PWSH_EXEC_DEFAULT_DIR environment variable if set and non-empty,
+    else the built-in %TEMP%/pwsh-exec fallback."""
+    value = os.environ.get(_ENV_VAR, "")
+    if value.strip():
+        return value.strip()
     return _FALLBACK_WORKING_DIR
 
 
 def _ensure_dir(path: str) -> str:
     """Create ``path`` (with parents) if missing; on any OS error fall back to
-    the built-in temp dir so a bad config never bricks startup. Returns the
+    the built-in temp dir so a bad value never bricks startup. Returns the
     directory that actually exists."""
     try:
         Path(path).mkdir(parents=True, exist_ok=True)
@@ -53,6 +45,7 @@ def _ensure_dir(path: str) -> str:
 
 
 DEFAULT_WORKING_DIR = _resolve_default_working_dir()
+
 UTF8_PREAMBLE = (
     "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
     "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; "
@@ -68,9 +61,9 @@ logger = logging.getLogger("pwsh-exec")
 
 def _read_user_env() -> dict:
     """Read HKCU\\Environment at call time so User-scope env vars set/changed
-    after Claude Desktop startup are still picked up. REG_EXPAND_SZ values
+    after the host started are still picked up. REG_EXPAND_SZ values
     (e.g. TEMP=%USERPROFILE%\\AppData\\Local\\Temp) are expanded against the
-    current process env — winreg itself returns them raw. Windows-only;
+    current process env -- winreg itself returns them raw. Windows-only;
     returns empty dict on other platforms or on any failure."""
     if sys.platform != "win32":
         return {}

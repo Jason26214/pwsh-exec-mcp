@@ -1,5 +1,5 @@
 import re
-from tools.run_command import run_command, TRUNCATE_LINES, HEAD_LINES
+from pwsh_exec.run_command import run_command, TRUNCATE_LINES, HEAD_LINES
 
 
 class TestTimeoutValidation:
@@ -59,7 +59,7 @@ class TestWorkingDirectory:
         assert str(tmp_path) in result
 
     def test_default_working_directory(self):
-        from tools.run_command import DEFAULT_WORKING_DIR, _ensure_dir
+        from pwsh_exec.run_command import DEFAULT_WORKING_DIR, _ensure_dir
         _ensure_dir(DEFAULT_WORKING_DIR)
         result = run_command("(Get-Location).Path", timeout=10)
         assert "exit_code: 0" in result
@@ -146,13 +146,13 @@ class TestUserEnvInjection:
     """Verify HKCU\\Environment is merged into child pwsh process env."""
 
     def test_user_path_reaches_child(self, monkeypatch):
-        from tools import run_command as rc
+        from pwsh_exec import run_command as rc
         monkeypatch.setattr(rc, "_read_user_env", lambda: {"Path": r"C:\fake\shim\dir"})
         result = run_command("$env:PATH", timeout=10)
         assert r"C:\fake\shim\dir" in result
 
     def test_user_var_reaches_child(self, monkeypatch):
-        from tools import run_command as rc
+        from pwsh_exec import run_command as rc
         monkeypatch.setattr(rc, "_read_user_env", lambda: {"PWSH_EXEC_TEST_VAR": "marker_xyz"})
         result = run_command("$env:PWSH_EXEC_TEST_VAR", timeout=10)
         assert "marker_xyz" in result
@@ -160,7 +160,7 @@ class TestUserEnvInjection:
     def test_user_path_deduped(self, monkeypatch):
         """User PATH entry already present in process PATH should not be added again."""
         import os
-        from tools import run_command as rc
+        from pwsh_exec import run_command as rc
         existing = os.environ.get("PATH", "").split(os.pathsep)[0]
         if not existing:
             return
@@ -173,7 +173,7 @@ class TestUserEnvInjection:
     def test_build_env_no_user_env(self, monkeypatch):
         """Empty user env should return a copy of process env unchanged."""
         import os
-        from tools import run_command as rc
+        from pwsh_exec import run_command as rc
         monkeypatch.setattr(rc, "_read_user_env", lambda: {})
         env = rc._build_env()
         assert env["PATH"] == os.environ.get("PATH", "")
@@ -185,7 +185,7 @@ class TestUserEnvInjection:
         comment claimed 'winreg auto-expands' but it actually doesn't."""
         import os
         import winreg
-        from tools import run_command as rc
+        from pwsh_exec import run_command as rc
 
         class FakeKey:
             def __enter__(self): return self
@@ -263,48 +263,34 @@ class TestLogging:
 
 
 class TestDefaultWorkingDirResolution:
-    """config.local.json override + fallback for the default working dir.
-    Resolution is a pure function, tested against temp config files so the
-    real repo config is never touched."""
+    """PWSH_EXEC_DEFAULT_DIR env-var override + %TEMP%/pwsh-exec fallback for
+    the default working directory."""
 
-    def test_no_config_uses_fallback(self, tmp_path):
-        from tools.run_command import _resolve_default_working_dir, _FALLBACK_WORKING_DIR
-        assert _resolve_default_working_dir(tmp_path / "config.local.json") == _FALLBACK_WORKING_DIR
+    def test_no_env_uses_fallback(self, monkeypatch):
+        monkeypatch.delenv("PWSH_EXEC_DEFAULT_DIR", raising=False)
+        from pwsh_exec.run_command import _resolve_default_working_dir, _FALLBACK_WORKING_DIR
+        assert _resolve_default_working_dir() == _FALLBACK_WORKING_DIR
 
-    def test_valid_config_overrides(self, tmp_path):
-        from tools.run_command import _resolve_default_working_dir
-        cfg = tmp_path / "config.local.json"
-        cfg.write_text('{"default_working_directory": "D:\\\\custom"}', encoding="utf-8")
-        assert _resolve_default_working_dir(cfg) == r"D:\custom"
+    def test_env_overrides(self, monkeypatch):
+        monkeypatch.setenv("PWSH_EXEC_DEFAULT_DIR", r"D:\custom")
+        from pwsh_exec.run_command import _resolve_default_working_dir
+        assert _resolve_default_working_dir() == r"D:\custom"
 
-    def test_malformed_json_falls_back(self, tmp_path):
-        from tools.run_command import _resolve_default_working_dir, _FALLBACK_WORKING_DIR
-        cfg = tmp_path / "config.local.json"
-        cfg.write_text("{ not valid json", encoding="utf-8")
-        assert _resolve_default_working_dir(cfg) == _FALLBACK_WORKING_DIR
-
-    def test_missing_key_falls_back(self, tmp_path):
-        from tools.run_command import _resolve_default_working_dir, _FALLBACK_WORKING_DIR
-        cfg = tmp_path / "config.local.json"
-        cfg.write_text('{"something_else": "x"}', encoding="utf-8")
-        assert _resolve_default_working_dir(cfg) == _FALLBACK_WORKING_DIR
-
-    def test_empty_value_falls_back(self, tmp_path):
-        from tools.run_command import _resolve_default_working_dir, _FALLBACK_WORKING_DIR
-        cfg = tmp_path / "config.local.json"
-        cfg.write_text('{"default_working_directory": "   "}', encoding="utf-8")
-        assert _resolve_default_working_dir(cfg) == _FALLBACK_WORKING_DIR
+    def test_blank_env_falls_back(self, monkeypatch):
+        monkeypatch.setenv("PWSH_EXEC_DEFAULT_DIR", "   ")
+        from pwsh_exec.run_command import _resolve_default_working_dir, _FALLBACK_WORKING_DIR
+        assert _resolve_default_working_dir() == _FALLBACK_WORKING_DIR
 
     def test_fallback_is_temp_subdir(self):
         import os
         import tempfile
-        from tools.run_command import _FALLBACK_WORKING_DIR
+        from pwsh_exec.run_command import _FALLBACK_WORKING_DIR
         assert _FALLBACK_WORKING_DIR == os.path.join(tempfile.gettempdir(), "pwsh-exec")
 
 
 class TestEnsureDir:
     def test_creates_dir(self, tmp_path):
-        from tools.run_command import _ensure_dir
+        from pwsh_exec.run_command import _ensure_dir
         target = tmp_path / "scratch"
         result = _ensure_dir(str(target))
         assert result == str(target)
@@ -313,7 +299,7 @@ class TestEnsureDir:
     def test_bad_path_falls_back(self, tmp_path, monkeypatch):
         """An un-creatable path (dir under an existing file) must fall back to
         the temp dir, not raise -- a broken config can't brick startup."""
-        from tools import run_command as rc
+        from pwsh_exec import run_command as rc
         fallback = tmp_path / "fallback"
         monkeypatch.setattr(rc, "_FALLBACK_WORKING_DIR", str(fallback))
         afile = tmp_path / "afile"
