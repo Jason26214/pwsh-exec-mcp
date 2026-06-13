@@ -135,3 +135,6 @@ An unset or blank value falls back to the built-in default. The default lives un
 ## License
 
 [MIT](LICENSE) © 2026 Jason26214
+
+<!-- mcp-name: io.github.Jason26214/pwsh-exec-mcp -->
+

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Jason26214/pwsh-exec-mcp",
+  "description": "A minimal, transparent PowerShell 7 MCP for Windows — one tool: raw exit code, stdout, stderr.",
+  "repository": {
+    "url": "https://github.com/Jason26214/pwsh-exec-mcp",
+    "source": "github"
+  },
+  "version": "1.0.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "pwsh-exec",
+      "version": "1.0.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "description": "Default working directory for commands (defaults to %TEMP%/pwsh-exec).",
+          "isRequired": false,
+          "format": "string",
+          "name": "PWSH_EXEC_DEFAULT_DIR"
+        }
+      ]
+    }
+  ]
+}

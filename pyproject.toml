@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pwsh-exec"
-version = "1.0.0"
+version = "1.0.1"
 description = "A minimal, transparent PowerShell 7 MCP for Windows — one tool: run a command, get raw exit code / stdout / stderr back."
 readme = "README.md"
 requires-python = ">=3.11"
